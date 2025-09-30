@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Depression Self-Check — Linear Gauge (Bold Pointer)</title>
+<style>
+  :root{
+    --bg:#0e2440;
+    --card:#132a4a;
+    --ink:#fff;
+    --muted:#c9d4e8;
+    --accent:#a7c4ff;
+    --good:#87c23a;
+    --warn:#f1b62b;
+    --mod:#f07d3a;
+    --bad:#e24a3a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial;
+    background:linear-gradient(180deg,#091a33 0%, var(--bg) 100%);
+    color:var(--ink);
+    display:flex;
+    justify-content:center;
+    padding:28px 16px 40px;
+  }
+  .app{width:100%; max-width:900px;}
+  header{margin-bottom:18px;}
+  h1{margin:0 0 8px; font-size:clamp(20px,4vw,28px);}
+  .sub{color:var(--muted); margin:0 0 14px; font-size:clamp(13px,2.6vw,15px);}
+
+  /* top progress */
+  .progress-wrap{background:#0b203d; border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:10px 12px;}
+  .progress-top{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px; color:var(--muted); font-size:14px;}
+  .bar{height:10px; width:100%; background:rgba(255,255,255,.08); border-radius:999px; overflow:hidden;}
+  .bar>span{display:block; height:100%; width:0%; background:linear-gradient(90deg, var(--good), var(--warn), var(--mod), var(--bad)); transition:width .35s ease;}
+
+  /* card */
+  .card{background:var(--card); border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,.25);}
+  .main-card{margin-top:18px;}
+
+  .question{font-size:clamp(16px,3.2vw,20px); line-height:1.35; margin-bottom:14px;}
+  .options{display:grid; grid-template-columns:1fr; gap:10px;}
+  .opt{display:flex; align-items:center; gap:10px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.03); border-radius:12px; padding:12px 14px; cursor:pointer; transition:transform .06s ease, border-color .15s ease, background .15s ease;}
+  .opt:hover{border-color:rgba(255,255,255,.25); background:rgba(255,255,255,.06)}
+  .opt:active{transform:scale(.995)}
+  .opt input{accent-color:var(--accent); transform:scale(1.15)}
+  .opt span{flex:1}
+
+  .nav{display:flex; justify-content:space-between; gap:10px; margin-top:16px;}
+  button{appearance:none; border:none; border-radius:12px; padding:12px 16px; font-weight:600; cursor:pointer; color:#0e2240; background:#e6f0ff; transition:filter .15s ease, transform .06s ease;}
+  button.primary{background:#a7c4ff}
+  button:disabled{opacity:.5; cursor:not-allowed}
+  button:hover:not(:disabled){filter:brightness(1.05)}
+  button:active:not(:disabled){transform:translateY(1px)}
+
+  /* result */
+  .result{display:none;}
+  .result h2{margin:0 0 6px; font-size:clamp(20px,3.6vw,26px);}
+  .result .summary{color:var(--muted); margin-bottom:16px;}
+
+  /* Linear Gauge */
+  .gauge{
+    width:100%;
+    max-width:720px;
+    margin:0 auto;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:12px;
+  }
+  .track{
+    position:relative;
+    width:100%;
+    height:22px;
+    border-radius:12px;
+    overflow:hidden;
+    border:1px solid rgba(255,255,255,.12);
+    background:linear-gradient(90deg, var(--good), var(--warn), var(--mod), var(--bad));
+    filter:saturate(0.85) brightness(0.9);
+  }
+  .fill{
+    position:absolute;
+    inset:0;
+    width:0%;
+    background:linear-gradient(90deg, var(--good), var(--warn), var(--mod), var(--bad));
+    mask-image:linear-gradient(90deg, #000 0 100%);
+    -webkit-mask-image:linear-gradient(90deg, #000 0 100%);
+    transition:width 1.1s cubic-bezier(.22,1,.36,1);
+  }
+
+  /* BOLD POINTER (highly visible) */
+  .pointer{
+    position:relative;
+    width:100%;
+    height:0;
+    z-index:2;
+  }
+  .pointer .stem{
+    position:absolute;
+    top:-28px;                 /* rises above the bar */
+    left:0%;
+    width:10px;                /* THICC */
+    height:52px;               /* spans above and overlaps the bar */
+    transform:translateX(-50%);
+    background:#fff;
+    border-radius:6px;
+    box-shadow:
+      0 0 0 2px rgba(255,255,255,.65),
+      0 8px 18px rgba(255,255,255,.35),
+      0 0 28px rgba(255,255,255,.55);
+  }
+  .pointer .tip{
+    position:absolute;
+    top:-38px;
+    left:0%;
+    transform:translateX(-50%);
+    width:0; height:0;
+    border-left:14px solid transparent;
+    border-right:14px solid transparent;
+    border-bottom:14px solid #fff;
+    filter:drop-shadow(0 2px 8px rgba(255,255,255,.5));
+  }
+
+  .ticks{
+    position:relative;
+    width:100%;
+    display:flex;
+    justify-content:space-between;
+    color:#fff;
+    font-weight:800;
+    font-size:13px;
+    user-select:none;
+  }
+  .ticks .tick{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    min-width:0;
+  }
+  .ticks .tick::before{
+    content:""; display:block; width:2px; height:12px; background:#fff; border-radius:1px; margin-bottom:6px; opacity:.95;
+  }
+
+  .callout{opacity:0; transform:translateY(-6px); transition:opacity .4s ease, transform .4s ease;
+           display:flex; flex-direction:column; align-items:center; gap:6px;
+           background:rgba(167,196,255,.08); border:1px solid rgba(167,196,255,.35);
+           border-radius:12px; padding:10px 14px; width:100%; max-width:480px; text-align:center;}
+  .callout.show{opacity:1; transform:none;}
+  .score{font-weight:800; font-size:clamp(18px,3.2vw,22px);}
+  .score-bucket{font-weight:700;}
+
+  .label-list{display:flex; flex-direction:column; gap:8px; width:100%; max-width:480px; margin:6px auto 0;}
+  .label{display:flex; justify-content:center; align-items:center; text-align:center; font-size:13px; color:#eaf0ff; padding:10px 12px; border-radius:10px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08);}
+
+  @media (min-width:720px){ .options{grid-template-columns:repeat(2,1fr)} }
+  *{-webkit-tap-highlight-color: rgba(255,255,255,0.1);}
+</style>
+</head>
+<body>
+  <div class="app" aria-live="polite">
+    <header>
+      <h1>Depression Self-Check</h1>
+      <p class="sub">Answer 10 quick questions. This is not a diagnosis — it’s a self-reflection tool.</p>
+      <div class="progress-wrap" aria-label="Progress">
+        <div class="progress-top">
+          <div id="stepLabel">Question 1 of 10</div>
+          <div id="percentLabel">0%</div>
+        </div>
+        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="barFill"></span>
+        </div>
+      </div>
+    </header>
+
+    <main class="card main-card" id="quizCard" role="group" aria-labelledby="qText">
+      <div id="qText" class="question"></div>
+      <form id="form" class="options"></form>
+      <div class="nav">
+        <button id="prevBtn" type="button">Back</button>
+        <div style="display:flex; gap:10px;">
+          <button id="skipBtn" type="button">Skip</button>
+          <button id="nextBtn" class="primary" type="button">Next</button>
+        </div>
+      </div>
+    </main>
+
+    <section class="card result" id="resultCard" aria-label="Result">
+      <h2>Result</h2>
+      <p class="summary">The indicator fills to your score on a 0–50 scale.</p>
+
+      <div class="gauge">
+        <div class="track" aria-hidden="true">
+          <div id="fill" class="fill"></div>
+        </div>
+        <div class="pointer" aria-hidden="true">
+          <div id="stem" class="stem" style="left:0%"></div>
+          <div id="tip" class="tip" style="left:0%"></div>
+        </div>
+        <div class="ticks" aria-hidden="true">
+          <div class="tick">0</div>
+          <div class="tick">10</div>
+          <div class="tick">20</div>
+          <div class="tick">30</div>
+          <div class="tick">40</div>
+          <div class="tick">50</div>
+        </div>
+
+        <div class="callout" id="calloutBox">
+          <div class="score" id="readingText">Your score is 0 out of 50</div>
+          <div class="score-bucket" id="bucketText">—</div>
+        </div>
+
+        <div class="label-list">
+          <div class="label">0–10 — No depression</div>
+          <div class="label">10–20 — Mild signs</div>
+          <div class="label">20–30 — It’s starting</div>
+          <div class="label">30–40 — Significant signs</div>
+          <div class="label">40–50 — Severe depression</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+<script>
+// ---------- Quiz content (10 questions) ----------
+const questions = [
+  "Over the last two weeks, how often have you felt down or joyless?",
+  "How often have you had trouble enjoying things that usually feel pleasant?",
+  "How often have you struggled to fall asleep, stay asleep, or slept too much?",
+  "How often have you felt low energy or fatigue?",
+  "How often have you noticed changes in appetite (too little or too much)?",
+  "How often have you felt bad about yourself or felt like a failure?",
+  "How often have you had trouble concentrating (reading, tasks, phone)?",
+  "How often have you felt slowed down or unusually restless?",
+  "How often have you avoided people or activities you used to like?",
+  "How often have you thought that life is pointless or that you wouldn’t be missed?"
+];
+const options = [
+  {label:"Never", value:0},
+  {label:"Rarely", value:1},
+  {label:"Sometimes", value:2},
+  {label:"Often", value:3},
+  {label:"Very often", value:4},
+  {label:"Always", value:5}
+];
+
+// ---------- State ----------
+const answers = Array(questions.length).fill(null);
+let idx = 0;
+
+// ---------- DOM ----------
+const qText=document.getElementById('qText'), form=document.getElementById('form');
+const nextBtn=document.getElementById('nextBtn'), prevBtn=document.getElementById('prevBtn'), skipBtn=document.getElementById('skipBtn');
+const stepLabel=document.getElementById('stepLabel'), percentLabel=document.getElementById('percentLabel'), barFill=document.getElementById('barFill');
+const quizCard=document.getElementById('quizCard'), resultCard=document.getElementById('resultCard');
+const fill=document.getElementById('fill'), stem=document.getElementById('stem'), tip=document.getElementById('tip');
+const readingText=document.getElementById('readingText'), bucketText=document.getElementById('bucketText'), calloutBox=document.getElementById('calloutBox');
+
+// ---------- Render ----------
+function renderQuestion(){
+  qText.textContent = questions[idx];
+  form.innerHTML = '';
+  options.forEach((opt, i)=>{
+    const id=`q${idx}_${i}`;
+    const label=document.createElement('label'); label.className='opt'; label.setAttribute('for', id);
+    const input=document.createElement('input'); input.type='radio'; input.name='q'+idx; input.id=id; input.value=opt.value;
+    if(answers[idx]===opt.value) input.checked=true;
+    input.addEventListener('change',()=>{ answers[idx]=opt.value; updateNav(); });
+    const span=document.createElement('span'); span.textContent=`${opt.label} (${opt.value})`; span.style.flex='1';
+    label.appendChild(input); label.appendChild(span); form.appendChild(label);
+  });
+  updateNav(); updateProgress();
+}
+
+function updateNav(){
+  prevBtn.disabled = idx===0;
+  nextBtn.textContent = (idx===questions.length-1) ? 'Finish' : 'Next';
+}
+function updateProgress(){
+  const answered=answers.filter(v=>v!==null).length;
+  const pct=Math.round(100*answered/questions.length);
+  stepLabel.textContent=`Question ${idx+1} of ${questions.length}`;
+  percentLabel.textContent=`${pct}%`;
+  barFill.style.width=`${pct}%`;
+}
+
+// ---------- Navigation ----------
+nextBtn.onclick=()=>{ if(idx===questions.length-1) showResult(); else { idx++; renderQuestion(); } };
+prevBtn.onclick=()=>{ if(idx>0){ idx--; renderQuestion(); } };
+skipBtn.onclick=()=>{ if(idx===questions.length-1) showResult(); else { idx++; renderQuestion(); } };
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='Enter'){
+    const inQuiz = quizCard.style.display !== 'none';
+    if(inQuiz){ e.preventDefault(); nextBtn.click(); }
+  }
+});
+
+// ---------- Scoring ----------
+function totalScore(){ return answers.reduce((s,v)=>s+(v??0),0); }
+function bucketFor(s){
+  if(s<10)return"0–10 — No depression";
+  if(s<20)return"10–20 — Mild signs";
+  if(s<30)return"20–30 — It’s starting";
+  if(s<40)return"30–40 — Significant signs";
+  return"40–50 — Severe depression";
+}
+
+// ---------- Result (Linear Gauge animation) ----------
+function showResult(){
+  const score = Math.max(0, Math.min(50, totalScore()));
+  quizCard.style.display='none'; resultCard.style.display='block';
+
+  const pct = (score/50)*100;
+
+  // Reset positions
+  fill.style.width = '0%';
+  stem.style.left='0%'; tip.style.left='0%';
+  stem.style.transition='none'; tip.style.transition='none';
+
+  requestAnimationFrame(()=>{
+    fill.style.width = pct+'%';
+    stem.style.transition='left 1.1s cubic-bezier(.22,1,.36,1)';
+    tip.style.transition='left 1.1s cubic-bezier(.22,1,.36,1)';
+    stem.style.left = pct+'%';
+    tip.style.left = pct+'%';
+  });
+
+  setTimeout(()=>{
+    readingText.textContent = `Your score is ${score} out of 50`;
+    bucketText.textContent = bucketFor(score);
+    calloutBox.classList.add('show');
+  }, 1150);
+}
+
+// ---------- Init ----------
+renderQuestion();
+</script>
+</body>
+</html>
